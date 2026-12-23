@@ -18,7 +18,7 @@ window.HUB.V2s.push(function (K) {
   const nxtBCL = () => H.games.find(g => g.comp === "BCL" && !g.score);
   const N = 40;
   const onFloor = (P, i) => rosterOrder().filter(r => (P.g[r.id] || [])[i]);
-  const rotGrid = P => { const rows = rosterOrder(), am = avgMin();
+  const rotGrid = (P, onlyPlayed) => { const rows = rosterOrder().filter(r => !onlyPlayed || (P.g[r.id] || []).some(Boolean)), am = avgMin();
     const cnt = i => rows.reduce((a, r) => a + ((P.g[r.id] || [])[i] ? 1 : 0), 0);
     const head1 = `<tr><th class="nm"></th>${[1, 2, 3, 4].map(q => `<th colspan="10" class="qh">Q${q}</th>`).join("")}<th class="sm">PLAN</th><th class="sm">AVG</th></tr>`;
     const head2 = `<tr><th class="nm"></th>${Array.from({ length: N }, (_, i) => `<th class="mh ${i % 10 === 0 ? "qs" : ""} ${P.tof.includes(i) ? "tof" : ""}" data-act="rottoflag" data-i="${i}" title="Click to mark a timeout in this minute">${i % 10 + 1}${P.tof.includes(i) ? "<b>TO</b>" : ""}</th>`).join("")}<th class="sm"></th><th class="sm"></th></tr>`;
@@ -32,6 +32,21 @@ window.HUB.V2s.push(function (K) {
     const bad = Array.from({ length: N }, (_, i) => i).filter(i => cnt(i) !== 5 && rows.some(r => (P.g[r.id] || [])[i])).length;
     const sum = `<div class="rotsum"><div><small>FIVE MAN UNITS, MOST MINUTES</small>${units.length ? units.map(u => `<div class="unit"><b>${u.m}'</b> ${u.ids.map(r => `<span class="uchip" style="background:${RPC(r.id)}">${esc(last(r.name))}</span>`).join("")}</div>`).join("") : '<div class="mut">Paint minutes to see the units.</div>'}</div><div><small>CHECK</small><div class="unit ${bad ? "wr" : "okk"}">${bad ? bad + " minutes without exactly five players" : "Every painted minute has five players"}</div><div class="mut" style="margin-top:6px">Timeouts marked: ${P.tof.length ? P.tof.slice().sort((a, b) => a - b).map(i => "Q" + (Math.floor(i / 10) + 1) + " min " + (i % 10 + 1)).join(", ") : "none"}</div></div></div>`;
     return `<div class="rotwrap"><table class="gantt">${head1}${head2}${body}${foot}</table></div>${sum}`; };
+  // ---------- Game day pack: opponent report + our plan, one printable document
+  const gamepack = code => {
+    if (!code || !RX.teams[code] || !H.v2.scoutArticle) return `<div class="sb"><h2>Pack not available</h2><p>That team does not exist. <a class="lnk" href="#/gameplan">Back to Game Plan</a></p></div>`;
+    const P = getPlan(code), qm = i => "Q" + (Math.floor(i / 10) + 1) + " min " + (i % 10 + 1), txt = (t, h) => P[t] && String(P[t]).trim() ? `<div><h3 class="rh n">${h}</h3><p class="ptx">${esc(P[t])}</p></div>` : "";
+    const sets = P.sets.map(c => H.setTable.find(x => x.code === c)).filter(Boolean);
+    const d = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+    const painted = Object.values(P.g).some(a => (a || []).some(Boolean));
+    const p2 = `<article class="rep pk2" aria-label="Our game plan"><header class="rhd"><div><small>${esc(H.club.name)} · GAME PLAN</small><h1>vs ${esc(nm(code))}</h1><p>${esc(d)}${P.tof.length ? " · Planned timeouts: " + P.tof.slice().sort((a, b) => a - b).map(qm).join(", ") : ""}</p></div><div class="rbrand"><b>${esc(H.club.short)}</b></div></header>
+      <section><h3 class="rh o">Rotation, 40 minutes</h3>${painted ? rotGrid(P, true) : '<p class="note">No rotation built yet. Paint it in Game Plan and it appears here.</p>'}</section>
+      <section class="rcols">${txt("off", "Offense") || ""}${txt("def", "Defense") || ""}</section>
+      <section class="rcols">${txt("ato", "Out of timeout plays") || ""}${txt("notes", "Notes") || ""}</section>
+      ${sets.length ? `<section><h3 class="rh d">Sets we call</h3><div class="pksets">${sets.map(s => `<div class="pks">${diagram(s)}<b>${esc(s.code)}${s.name ? " " + esc(s.name) : ""}</b></div>`).join("")}</div></section>` : ""}
+      <footer class="rft"><span>${esc(H.brand ? H.brand.footer : "HoopAssistant")} · Game day pack</span><span>Page 2 of 2</span></footer></article>`;
+    return `<div class="rtool"><a class="btn" href="#/gameplan">‹ Game Plan</a><button class="mbtn p" data-act="clprint">Print or save as PDF</button><span class="note">Two pages: the opponent report and our plan. In the print window choose "Save as PDF".</span></div>` + H.v2.scoutArticle(code) + p2;
+  };
   const gplan = () => {
     const nb = nxtBCL(), code = GS.opp || (nb && RL.map[nb.opp]) || "NTR"; GS.opp = code;
     const P = getPlan(code), tg = RL.teamGames("SAB");
@@ -43,7 +58,7 @@ window.HUB.V2s.push(function (K) {
     const rot = card("Rotation, 40 minutes", `<div class="rotbar"><span class="mut">Drag across the grid to put a player on the floor. Click a minute number to mark a timeout.</span><span style="flex:1"></span>${srcSel}<button class="mbtn" data-act="rotload">Load that game's rotation</button><button class="mbtn" data-act="rotstart">Starters + bench template</button><button class="mbtn" data-act="rotclear">Clear</button></div><div id="rotholder">${rotGrid(P)}</div>`, "", "", "builder");
     const plans = card("Plan", `<div class="grid g2"><label class="gpl"><b>Offense</b><textarea maxlength="20000" rows="5" data-inp="gptxt" data-f="off" placeholder="How we attack them: sets, matchups, who we look for">${esc(P.off)}</textarea></label><label class="gpl"><b>Defense</b><textarea maxlength="20000" rows="5" data-inp="gptxt" data-f="def" placeholder="Coverages, who we guard how, what we take away">${esc(P.def)}</textarea></label><label class="gpl"><b>ATO and special situations</b><textarea maxlength="20000" rows="4" data-inp="gptxt" data-f="ato" placeholder="After timeout, last shot, SLOB and BLOB">${esc(P.ato)}</textarea></label><label class="gpl"><b>Notes</b><textarea maxlength="20000" rows="4" data-inp="gptxt" data-f="notes" placeholder="Anything else for the staff">${esc(P.notes)}</textarea></label></div>
       <h3 class="sh" style="margin-top:14px">Sets we call</h3><div class="chips">${H.setTable.map(s => `<a class="oc ${P.sets.includes(s.code) ? "add" : ""}" data-act="gpset" data-c="${s.code}" style="${P.sets.includes(s.code) ? "background:#111;color:#c8a232" : ""}">${s.code}${s.name ? " " + esc(s.name) : ""}</a>`).join("")}</div>
-      <div class="shbar" style="margin-top:14px"><button class="p" data-act="gptimeout">Timeout card</button><button data-act="gpprint">Print / PDF</button></div>`, "");
+      <div class="shbar" style="margin-top:14px"><button class="p" data-act="gptimeout">Timeout card</button><button data-act="gpdraft">Draft from data</button><button data-act="gppresent">Present</button><button data-act="gpprint">Print / PDF</button><a class="btn" href="#/pack/${esc(code)}">Game day pack (PDF)</a>${GS.dm ? `<span class="note">${esc(GS.dm)}</span>` : ""}</div>`, "");
     return head("gameplan", "Game Plan") + ctrl + rot + keys + plans;
   };
   const gp = () => getPlan(GS.opp);
@@ -65,6 +80,7 @@ window.HUB.V2s.push(function (K) {
     for (let q = 0; q < 4; q++) pat.forEach((p, m) => p.forEach(k => { if (r[k]) o[r[k].id][q * 10 + m] = true; })); P.g = o; savePlan(GS.opp, P); return "render"; };
   H.inputs.rotsrc = el => { GS.src = el.value; };
   H.acts.gpset = el => { const P = gp(), c = el.dataset.c, i = P.sets.indexOf(c); i >= 0 ? P.sets.splice(i, 1) : P.sets.push(c); savePlan(GS.opp, P); return "render"; };
+  H.acts.gppresent = () => { const c = GS.opp || (H.v2.nextRival && H.v2.nextRival()); if (c && /^\w{1,8}$/.test(c)) location.hash = "#/present/" + c; return false; };
   H.acts.gpprint = () => { window.print(); return false; };
   const toCard = () => { const P = gp(), code = GS.opp, mn = Math.min(N - 1, Math.max(0, (P.tomin || 20) - 1)), on = onFloor(P, mn), ks = keysFor(code).slice(0, 3);
     const tos = P.tof.slice().sort((a, b) => a - b);
@@ -142,11 +158,13 @@ window.HUB.V2s.push(function (K) {
     return head("playbook", "Playbook") + `<div class="wm">For privacy reasons, set and play names are shown as codes. Each team can add its own names.</div>` + tabs + `<div class="pbk">${cards}${ed ? `<div class="pb pbadd"><button class="mbtn p" data-act="pbaddcard" data-t="${tab}">+ Add group</button></div>` : ""}</div>` + (tab === "Offense" && !ed ? `<h3 class="sh" style="margin-top:22px">Key sets</h3><div class="grid g3">${H.sets.map(s => `<a class="setc" href="#/set/${s.code}">${diagram(s)}<div><b>${s.code}${s.name ? " · " + esc(s.name) : ""}</b><small>${s.desc}</small></div></a>`).join("")}</div>` : "");
   };
   const set = code => { const s = H.sets.find(x => x.code === code); if (!s) return playbook(); const key = "set:" + s.code, it = getItem(key);
-    return head("set", `${s.code}${s.name ? " · " + esc(s.name) : ""}`, `<a class="btn" href="#/playbook">‹ Playbook</a> `) + `<div class="grid g2">${card("Diagram", safeImg(it.img) ? `<img class="pbimg" src="${safeImg(it.img)}" alt="">` : diagram(s), "")}
+    return head("set", `${s.code}${s.name ? " · " + esc(s.name) : ""}`, `<a class="btn" href="#/playbook">‹ Playbook</a> `) + `<div class="grid g2">${card("Diagram", safeImg(it.img) ? `<img class="pbimg" src="${safeImg(it.img)}" alt="">` : diagram(s) + `<p><a class="btn" data-act="setdraw" data-code="${esc(s.code)}" tabindex="0" role="button">Draw on the board</a></p>`, "")}
       <div>${card("Set", `<p>${s.desc}</p>${videoBlock(it.link)}<div class="shbar"><button data-act="pbopen" data-k="${esc(key)}" data-n="${esc(s.code + (s.name ? " " + s.name : ""))}" data-c="Key set">Link, image and notes</button><button data-act="pbtoggle" data-k="${esc(key)}" data-n="${esc(s.code + (s.name ? " " + s.name : ""))}">${inList(key) ? "Remove from playlist" : "Add to playlist"}</button></div>${it.note ? `<p class="note">${esc(it.note)}</p>` : ""}`, "")}</div></div>`; };
   H.acts.plmore = () => { PG.list += 100; return "render"; };
   H.acts.pbmoreplays = el => { PG.plays[el.dataset.k] = (PG.plays[el.dataset.k] || 20) + 100; return "render"; };
   H.acts.pbmorecards = el => { PG.cards[el.dataset.t] = (PG.cards[el.dataset.t] || 12) + 12; return "render"; };
   H.acts.pbtoggle = el => { toggleList(el.dataset.k, el.dataset.n, "Key set"); return "render"; };
-  return { gameplan: gplan, playbook, set };
+  H.v2.nextRival = () => { const nb = nxtBCL(); return nb && RL.map[nb.opp]; }; H.v2.gpPlan = getPlan;
+  H.acts.gpdraft = () => { const P = gp(), d = H.v2.gpDraft && H.v2.gpDraft(GS.opp); if (!d) return false; const done = []; if (!String(P.off).trim()) { P.off = d.off; done.push("Offense"); } if (!String(P.def).trim()) { P.def = d.def; done.push("Defense"); } GS.dm = done.length ? "Draft added to: " + done.join(" and ") + ". Edit it freely." : "Nothing added: both boxes already have text. Clear one to redraft."; savePlan(GS.opp, P); return "render"; };
+  return { gameplan: gplan, playbook, set, pack: gamepack };
 });

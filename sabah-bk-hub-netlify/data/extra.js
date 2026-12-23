@@ -47,7 +47,7 @@
   H.setTable = nm.map((s, i) => ({ code: s[0], name: s[1], cat: s[2], call: s[3], use: s[4], ppp: r(0.78, 1.55, 2), vol: Math.round(s[4] / 2.4), last4: [r(0, 7, 0), r(0, 7, 0), r(0, 7, 0), r(0, 7, 0)].map(Math.round), adj: adj[i % adj.length], star: i % 3 === 0 }));
 
   // ---- standings (sample around the real record) + fixtures labels
-  H.standing = [["Sabah BK", 4, 3, 1, 8], ["LIO Lions", 3, 2, 1, 4], ["NTD", 3, 1, 2, -6], ["Nakhchivan", 3, 2, 1, 5]];
+  H.standing = [[H.club.name, 4, 3, 1, 8], ["LIO Lions", 3, 2, 1, 4], ["NTD", 3, 1, 2, -6], ["Nakhchivan", 3, 2, 1, 5]];
   H.formDots = id => (id === "SBK" ? "wlwlw" : id === "NAK" ? "wwlwl" : "wlwwl").split("");
 
   // ---- player development table (sample)

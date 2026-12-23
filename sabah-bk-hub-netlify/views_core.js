@@ -7,7 +7,7 @@ window.HUB.V2s.push(function (K) {
   const sum = (a, f) => a.reduce((x, y) => x + f(y), 0), avg = (a, f) => a.length ? sum(a, f) / a.length : 0;
   const nm = c => RX.teams[c] ? RX.teams[c].name : c;
   const last = n => { const w = n.split(" ").filter(x => !/^(jr\.?|ii|iii)$/i.test(x)); return w[w.length - 1]; };
-  const pcol = p => p >= 70 ? "#2f9e69" : p >= 40 ? "#c8a232" : "#c24540";
+  const pcol = p => p >= 70 ? "#1f7a50" : p >= 40 ? "#8a6d1c" : "#c24540";
   const ord = n => n + (n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th");
   // percentile row: label, value text, percentile 0..100, optional note
   const prow = (label, val, p, note = "") => `<div class="prow"><span>${label}</span><div class="pbt"><i style="width:${Math.max(3, p)}%;background:${pcol(p)}"></i></div><b>${val}</b><em style="color:${pcol(p)}">${p}</em>${note ? `<small>${note}</small>` : ""}</div>`;

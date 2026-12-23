@@ -1,0 +1,4 @@
+# Netlify settings for this site. The password gate in netlify/edge-functions is off until you create HUB_ACCESS.
+[[edge_functions]]
+  path = "/*"
+  function = "basic-auth"
